@@ -1,4 +1,5 @@
-import { useState } from "react"
+
+import { useEffect, useState } from "react"
 
 function App() {
   const [tela, setTela] = useState("login")
@@ -7,38 +8,53 @@ function App() {
   const [formaPagamento, setFormaPagamento] = useState("")
   const [endereco, setEndereco] = useState("")
 
-  const produtos = [
-    {
-      nome: "Pastel de Frango",
-      descricao: "Pastel recheado com frango",
-      preco: "R$ 7,00"
-    },
-    {
-      nome: "Pastel de Carne",
-      descricao: "Pastel recheado com carne",
-      preco: "R$ 7,00"
-    },
-    {
-      nome: "Pastel de Queijo",
-      descricao: "Pastel recheado com queijo",
-      preco: "R$ 7,00"
-    },
-    {
-      nome: "Pastel de Pizza",
-      descricao: "Pastel recheado com queijo, presunto e tomate",
-      preco: "R$ 7,00"
-    },
-    {
-      nome: "Pastel de Frango com Queijo",
-      descricao: "Pastel recheado com frango e queijo",
-      preco: "R$ 7,00"
-    },
-    {
-      nome: "Refrigerante 200 ml",
-      descricao: "Refrigerante em embalagem de 200 ml",
-      preco: "R$ 3,00"
+  const [nomeCliente, setNomeCliente] = useState("")
+  const [pedidoId, setPedidoId] = useState(null)
+  const [enviandoPedido, setEnviandoPedido] = useState(false)
+  const [erroPedido, setErroPedido] = useState("")
+
+  const [produtos, setProdutos] = useState([])
+  const [carregandoProdutos, setCarregandoProdutos] = useState(true)
+  const [erroProdutos, setErroProdutos] = useState("")
+
+  // Buscar produtos na API
+  useEffect(() => {
+    async function carregarProdutos() {
+      try {
+        setCarregandoProdutos(true)
+        setErroProdutos("")
+
+        const resposta = await fetch("http://localhost:3000/produtos")
+
+        if (!resposta.ok) {
+          throw new Error("Não foi possível carregar os produtos.")
+        }
+
+        const dados = await resposta.json()
+
+        const produtosAtivos = dados
+          .filter((produto) => Number(produto.ativo) === 1)
+          .map((produto) => ({
+            ...produto,
+            preco: new Intl.NumberFormat("pt-BR", {
+              style: "currency",
+              currency: "BRL"
+            }).format(Number(produto.preco))
+          }))
+
+        setProdutos(produtosAtivos)
+      } catch (erro) {
+        console.error("Erro ao carregar produtos:", erro)
+        setErroProdutos(
+          "Não foi possível carregar o cardápio. Verifique se a API está funcionando."
+        )
+      } finally {
+        setCarregandoProdutos(false)
+      }
     }
-  ]
+
+    carregarProdutos()
+  }, [])
 
   function entrar(event) {
     if (event) {
@@ -46,6 +62,18 @@ function App() {
     }
 
     setTela("cardapio")
+  }
+
+  // Guardar o nome informado no cadastro
+  function criarConta(event) {
+    event.preventDefault()
+
+    if (!nomeCliente.trim()) {
+      return
+    }
+
+    setNomeCliente(nomeCliente.trim())
+    setTela("login")
   }
 
   function abrirCriarConta(event) {
@@ -84,13 +112,13 @@ function App() {
     }
 
     const produtoExistente = carrinho.find(
-      (produto) => produto.nome === produtoSelecionado.nome
+      (produto) => produto.id === produtoSelecionado.id
     )
 
     if (produtoExistente) {
       setCarrinho(
         carrinho.map((produto) =>
-          produto.nome === produtoSelecionado.nome
+          produto.id === produtoSelecionado.id
             ? {
                 ...produto,
                 quantidade: (produto.quantidade || 1) + 1
@@ -112,16 +140,16 @@ function App() {
     setProdutoSelecionado(null)
   }
 
-  function removerDoCarrinho(nomeProduto) {
+  function removerDoCarrinho(idProduto) {
     setCarrinho(
-      carrinho.filter((produto) => produto.nome !== nomeProduto)
+      carrinho.filter((produto) => produto.id !== idProduto)
     )
   }
 
-  function aumentarQuantidade(nomeProduto) {
+  function aumentarQuantidade(idProduto) {
     setCarrinho(
       carrinho.map((produto) =>
-        produto.nome === nomeProduto
+        produto.id === idProduto
           ? {
               ...produto,
               quantidade: (produto.quantidade || 1) + 1
@@ -131,11 +159,11 @@ function App() {
     )
   }
 
-  function diminuirQuantidade(nomeProduto) {
+  function diminuirQuantidade(idProduto) {
     setCarrinho(
       carrinho
         .map((produto) =>
-          produto.nome === nomeProduto
+          produto.id === idProduto
             ? {
                 ...produto,
                 quantidade: (produto.quantidade || 1) - 1
@@ -155,18 +183,21 @@ function App() {
   }
 
   function finalizarPedido() {
+    setErroPedido("")
     setTela("finalizacao")
+  }
+
+  function converterPreco(preco) {
+    return Number(
+      String(preco)
+        .replace(/[^\d,]/g, "")
+        .replace(",", ".")
+    )
   }
 
   function calcularTotal() {
     return carrinho.reduce((total, produto) => {
-      const valor = Number(
-        produto.preco
-          .replace("R$ ", "")
-          .replace(".", "")
-          .replace(",", ".")
-      )
-
+      const valor = converterPreco(produto.preco)
       const quantidade = produto.quantidade || 1
 
       return total + valor * quantidade
@@ -178,6 +209,60 @@ function App() {
       (total, produto) => total + (produto.quantidade || 1),
       0
     )
+  }
+
+  // Enviar pedido para a API
+  async function confirmarPedido() {
+    if (!nomeCliente.trim()) {
+      setErroPedido("Não encontramos seu nome. Faça seu cadastro antes de confirmar o pedido.")
+      return
+    }
+
+    if (!endereco.trim() || !formaPagamento || carrinho.length === 0) {
+      setErroPedido("Preencha todos os dados para confirmar o pedido.")
+      return
+    }
+
+    try {
+      setEnviandoPedido(true)
+      setErroPedido("")
+
+      const dadosPedido = {
+        cliente_nome: nomeCliente,
+        endereco: endereco.trim(),
+        forma_pagamento: formaPagamento,
+        total: calcularTotal()
+      }
+
+      const resposta = await fetch("http://localhost:3000/pedidos", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(dadosPedido)
+      })
+
+      const dados = await resposta.json()
+
+      if (!resposta.ok) {
+        throw new Error(
+          dados.mensagem || "Não foi possível registrar o pedido."
+        )
+      }
+
+      setPedidoId(dados.id)
+      setCarrinho([])
+      setEndereco("")
+      setFormaPagamento("")
+      setTela("pedidoConfirmado")
+    } catch (erro) {
+      console.error("Erro ao confirmar pedido:", erro)
+      setErroPedido(
+        erro.message || "Erro ao enviar o pedido. Verifique se a API está funcionando."
+      )
+    } finally {
+      setEnviandoPedido(false)
+    }
   }
 
   return (
@@ -239,13 +324,16 @@ function App() {
 
           <p>Preencha seus dados para criar sua conta.</p>
 
-          <form onSubmit={voltarLogin}>
+          <form onSubmit={criarConta}>
 
             <label>Nome:</label>
 
             <input
               type="text"
               placeholder="Digite seu nome"
+              value={nomeCliente}
+              onChange={(event) => setNomeCliente(event.target.value)}
+              required
             />
 
             <label>Email:</label>
@@ -313,34 +401,50 @@ function App() {
 
           <p>Escolha seus produtos</p>
 
-          <div className="products">
+          {carregandoProdutos && (
+            <p>Carregando produtos...</p>
+          )}
 
-            {produtos.map((produto) => (
-              <div
-                className="product-card"
-                key={produto.nome}
-              >
+          {erroProdutos && (
+            <p>{erroProdutos}</p>
+          )}
 
-                <div className="product-image">
-                  Imagem
-                </div>
+          {!carregandoProdutos &&
+            !erroProdutos &&
+            produtos.length === 0 && (
+              <p>Nenhum produto disponível no momento.</p>
+            )}
 
-                <h3>{produto.nome}</h3>
+          {!carregandoProdutos && !erroProdutos && (
+            <div className="products">
 
-                <p>{produto.descricao}</p>
-
-                <strong>{produto.preco}</strong>
-
-                <button
-                  onClick={() => abrirDetalhes(produto)}
+              {produtos.map((produto) => (
+                <div
+                  className="product-card"
+                  key={produto.id}
                 >
-                  Ver detalhes
-                </button>
 
-              </div>
-            ))}
+                  <div className="product-image">
+                    Imagem
+                  </div>
 
-          </div>
+                  <h3>{produto.nome}</h3>
+
+                  <p>{produto.descricao}</p>
+
+                  <strong>{produto.preco}</strong>
+
+                  <button
+                    onClick={() => abrirDetalhes(produto)}
+                  >
+                    Ver detalhes
+                  </button>
+
+                </div>
+              ))}
+
+            </div>
+          )}
 
         </main>
       )}
@@ -403,19 +507,13 @@ function App() {
 
               {carrinho.map((produto) => {
 
-                const valor = Number(
-                  produto.preco
-                    .replace("R$ ", "")
-                    .replace(".", "")
-                    .replace(",", ".")
-                )
-
+                const valor = converterPreco(produto.preco)
                 const quantidade = produto.quantidade || 1
                 const subtotal = valor * quantidade
 
                 return (
                   <div
-                    key={produto.nome}
+                    key={produto.id}
                     className="product-card"
                     style={{ marginBottom: "20px" }}
                   >
@@ -440,7 +538,7 @@ function App() {
                     >
 
                       <button
-                        onClick={() => diminuirQuantidade(produto.nome)}
+                        onClick={() => diminuirQuantidade(produto.id)}
                       >
                         −
                       </button>
@@ -448,7 +546,7 @@ function App() {
                       <strong>{quantidade}</strong>
 
                       <button
-                        onClick={() => aumentarQuantidade(produto.nome)}
+                        onClick={() => aumentarQuantidade(produto.id)}
                       >
                         +
                       </button>
@@ -463,7 +561,7 @@ function App() {
                     </p>
 
                     <button
-                      onClick={() => removerDoCarrinho(produto.nome)}
+                      onClick={() => removerDoCarrinho(produto.id)}
                     >
                       Remover
                     </button>
@@ -504,23 +602,19 @@ function App() {
 
           <p>Confira os dados do seu pedido antes de confirmar.</p>
 
+          <h3>Cliente: {nomeCliente || "Nome não informado"}</h3>
+
           <h3>Resumo do pedido</h3>
 
           {carrinho.map((produto) => {
 
-            const valor = Number(
-              produto.preco
-                .replace("R$ ", "")
-                .replace(".", "")
-                .replace(",", ".")
-            )
-
+            const valor = converterPreco(produto.preco)
             const quantidade = produto.quantidade || 1
             const subtotal = valor * quantidade
 
             return (
               <div
-                key={produto.nome}
+                key={produto.id}
                 className="product-card"
                 style={{ marginBottom: "15px" }}
               >
@@ -585,11 +679,48 @@ function App() {
 
           </div>
 
+          {erroPedido && (
+            <p style={{ color: "red", marginTop: "20px" }}>
+              {erroPedido}
+            </p>
+          )}
+
           <button
             style={{ marginTop: "30px" }}
-            disabled={!endereco || !formaPagamento}
+            onClick={confirmarPedido}
+            disabled={
+              !nomeCliente.trim() ||
+              !endereco.trim() ||
+              !formaPagamento ||
+              carrinho.length === 0 ||
+              enviandoPedido
+            }
           >
-            Confirmar pedido
+            {enviandoPedido ? "Enviando pedido..." : "Confirmar pedido"}
+          </button>
+
+        </main>
+      )}
+
+      {tela === "pedidoConfirmado" && (
+        <main className="menu-content">
+
+          <h2>Pedido confirmado!</h2>
+
+          <p>Seu pedido foi registrado com sucesso.</p>
+
+          {pedidoId && (
+            <p>
+              Número do pedido: <strong>{pedidoId}</strong>
+            </p>
+          )}
+
+          <p>
+            Obrigado pela preferência, {nomeCliente}!
+          </p>
+
+          <button onClick={voltarCardapio}>
+            Voltar ao cardápio
           </button>
 
         </main>

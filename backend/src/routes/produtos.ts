@@ -1,8 +1,10 @@
+
 import { Router } from 'express';
 import db from '../database/database';
 
 const router = Router();
 
+// Listar todos os produtos
 router.get('/', (req, res) => {
   const produtos = db.prepare(`
     SELECT id, nome, descricao, preco, ativo
@@ -12,6 +14,7 @@ router.get('/', (req, res) => {
   res.json(produtos);
 });
 
+// Consultar produto por ID
 router.get('/:id', (req, res) => {
   const { id } = req.params;
 
@@ -30,6 +33,7 @@ router.get('/:id', (req, res) => {
   res.json(produto);
 });
 
+// Cadastrar produto
 router.post('/', (req, res) => {
   const { nome, descricao, preco } = req.body;
 
@@ -50,6 +54,7 @@ router.post('/', (req, res) => {
   });
 });
 
+// Atualizar produto
 router.put('/:id', (req, res) => {
   const { id } = req.params;
   const { nome, descricao, preco } = req.body;
@@ -77,6 +82,7 @@ router.put('/:id', (req, res) => {
   });
 });
 
+// Desativar produto
 router.patch('/:id/desativar', (req, res) => {
   const { id } = req.params;
 
@@ -94,6 +100,27 @@ router.patch('/:id/desativar', (req, res) => {
 
   res.json({
     mensagem: 'Produto desativado com sucesso!'
+  });
+});
+
+// Ativar produto
+router.patch('/:id/ativar', (req, res) => {
+  const { id } = req.params;
+
+  const resultado = db.prepare(`
+    UPDATE produtos
+    SET ativo = 1
+    WHERE id = ?
+  `).run(id);
+
+  if (resultado.changes === 0) {
+    return res.status(404).json({
+      mensagem: 'Produto não encontrado.'
+    });
+  }
+
+  res.json({
+    mensagem: 'Produto ativado com sucesso!'
   });
 });
 
