@@ -1,3 +1,4 @@
+
 # Logs
 logs
 *.log
@@ -7,10 +8,22 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependências e arquivos compilados
 node_modules
 dist
 dist-ssr
 *.local
+
+# Variáveis de ambiente e credenciais
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+
+# Banco de dados local
+*.db
+*.db-journal
 
 # Editor directories and files
 .vscode/*

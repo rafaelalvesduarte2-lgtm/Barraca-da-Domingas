@@ -2,15 +2,31 @@
 import express from 'express';
 import produtosRoutes from './routes/produtos';
 import pedidosRoutes from './routes/pedidos';
-import './database/init';
-import './database/pedidos';
+import { inicializarBanco } from './database/init';
 
 const app = express();
 
-// Permitir comunicação entre o frontend e a API
+// Endereços autorizados a acessar a API
+const origensPermitidas: string[] = ['http://localhost:5173'];
+
+if (process.env.FRONTEND_URL) {
+  origensPermitidas.push(
+    ...process.env.FRONTEND_URL.split(',').map(origem => origem.trim())
+  );
+}
+
+// Permitir comunicação entre frontend e API
 app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', 'http://localhost:5173');
-  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+  const origem = req.headers.origin;
+
+  if (!origem || origensPermitidas.includes(origem)) {
+    res.header('Access-Control-Allow-Origin', origem || '*');
+  }
+
+  res.header(
+    'Access-Control-Allow-Methods',
+    'GET, POST, PUT, PATCH, DELETE, OPTIONS'
+  );
   res.header('Access-Control-Allow-Headers', 'Content-Type');
 
   if (req.method === 'OPTIONS') {
@@ -31,8 +47,16 @@ app.get('/', (req, res) => {
   });
 });
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
-app.listen(PORT, () => {
-  console.log(`Servidor rodando em http://localhost:${PORT}`);
-});
+// Inicializar o banco antes de iniciar o servidor
+inicializarBanco()
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`Servidor rodando na porta ${PORT}`);
+    });
+  })
+  .catch((erro) => {
+    console.error('Erro ao inicializar o banco de dados:', erro);
+    process.exit(1);
+  });

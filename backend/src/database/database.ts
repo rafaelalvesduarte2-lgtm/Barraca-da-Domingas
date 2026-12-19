@@ -1,5 +1,13 @@
-import Database from 'better-sqlite3';
 
-const db = new Database('barraca.db');
+import 'dotenv/config';
+import { neon } from '@neondatabase/serverless';
+
+const databaseUrl = process.env.DATABASE_URL;
+
+if (!databaseUrl) {
+  throw new Error('A variável DATABASE_URL não foi configurada.');
+}
+
+const db = neon(databaseUrl);
 
 export default db;

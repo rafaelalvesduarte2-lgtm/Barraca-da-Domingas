@@ -1,13 +1,27 @@
+
 import db from './database';
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS produtos (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    nome TEXT NOT NULL,
-    descricao TEXT,
-    preco REAL NOT NULL,
-    ativo INTEGER NOT NULL DEFAULT 1
-  )
-`);
+export async function inicializarBanco() {
+  await db`
+    CREATE TABLE IF NOT EXISTS produtos (
+      id SERIAL PRIMARY KEY,
+      nome TEXT NOT NULL,
+      descricao TEXT,
+      preco NUMERIC(10, 2) NOT NULL,
+      ativo INTEGER NOT NULL DEFAULT 1
+    )
+  `;
 
-console.log('Banco de dados e tabela de produtos prontos!');
+  await db`
+    CREATE TABLE IF NOT EXISTS pedidos (
+      id SERIAL PRIMARY KEY,
+      cliente_nome TEXT NOT NULL,
+      endereco TEXT NOT NULL,
+      forma_pagamento TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Recebido',
+      total NUMERIC(10, 2) NOT NULL
+    )
+  `;
+
+  console.log('Banco PostgreSQL e tabelas prontos!');
+}

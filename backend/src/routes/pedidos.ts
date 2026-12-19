@@ -1,3 +1,4 @@
+
 import { Router } from 'express';
 import db from '../database/database';
 
@@ -11,75 +12,107 @@ const statusPermitidos = [
   'Cancelado'
 ];
 
-router.get('/', (req, res) => {
-  const pedidos = db.prepare(`
-    SELECT id, cliente_nome, endereco, forma_pagamento, status, total
-    FROM pedidos
-  `).all();
+// Listar pedidos
+router.get('/', async (req, res) => {
+  try {
+    const pedidos = await db`
+      SELECT id, cliente_nome, endereco, forma_pagamento, status, total
+      FROM pedidos
+      ORDER BY id DESC
+    `;
 
-  res.json(pedidos);
+    res.json(pedidos);
+  } catch (erro) {
+    console.error('Erro ao listar pedidos:', erro);
+    res.status(500).json({ mensagem: 'Erro ao listar pedidos.' });
+  }
 });
 
-router.post('/', (req, res) => {
-  const {
-    cliente_nome,
-    endereco,
-    forma_pagamento,
-    total
-  } = req.body;
-
-  if (!cliente_nome || !endereco || !forma_pagamento || total === undefined) {
-    return res.status(400).json({
-      mensagem: 'Cliente, endereço, forma de pagamento e total são obrigatórios.'
-    });
-  }
-
-  const resultado = db.prepare(`
-    INSERT INTO pedidos (
+// Criar pedido
+router.post('/', async (req, res) => {
+  try {
+    const {
       cliente_nome,
       endereco,
       forma_pagamento,
       total
-    )
-    VALUES (?, ?, ?, ?)
-  `).run(
-    cliente_nome,
-    endereco,
-    forma_pagamento,
-    total
-  );
+    } = req.body;
 
-  res.status(201).json({
-    mensagem: 'Pedido criado com sucesso!',
-    id: resultado.lastInsertRowid
-  });
+    if (
+      !cliente_nome ||
+      !endereco ||
+      !forma_pagamento ||
+      total === undefined ||
+      !Number.isFinite(Number(total)) ||
+      Number(total) < 0
+    ) {
+      return res.status(400).json({
+        mensagem: 'Cliente, endereço, forma de pagamento e total válido são obrigatórios.'
+      });
+    }
+
+    const pedidos = await db`
+      INSERT INTO pedidos (
+        cliente_nome,
+        endereco,
+        forma_pagamento,
+        total
+      )
+      VALUES (
+        ${cliente_nome},
+        ${endereco},
+        ${forma_pagamento},
+        ${Number(total)}
+      )
+      RETURNING id
+    `;
+
+    res.status(201).json({
+      mensagem: 'Pedido criado com sucesso!',
+      id: pedidos[0].id
+    });
+  } catch (erro) {
+    console.error('Erro ao criar pedido:', erro);
+    res.status(500).json({ mensagem: 'Erro ao criar pedido.' });
+  }
 });
 
-router.patch('/:id/status', (req, res) => {
-  const { id } = req.params;
-  const { status } = req.body;
+// Atualizar status do pedido
+router.patch('/:id/status', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const { status } = req.body;
 
-  if (!statusPermitidos.includes(status)) {
-    return res.status(400).json({
-      mensagem: 'Status inválido.'
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ mensagem: 'ID inválido.' });
+    }
+
+    if (!statusPermitidos.includes(status)) {
+      return res.status(400).json({ mensagem: 'Status inválido.' });
+    }
+
+    const pedidos = await db`
+      UPDATE pedidos
+      SET status = ${status}
+      WHERE id = ${id}
+      RETURNING id
+    `;
+
+    if (pedidos.length === 0) {
+      return res.status(404).json({
+        mensagem: 'Pedido não encontrado.'
+      });
+    }
+
+    res.json({
+      mensagem: 'Status do pedido atualizado com sucesso!'
+    });
+  } catch (erro) {
+    console.error('Erro ao atualizar status:', erro);
+    res.status(500).json({
+      mensagem: 'Erro ao atualizar status do pedido.'
     });
   }
-
-  const resultado = db.prepare(`
-    UPDATE pedidos
-    SET status = ?
-    WHERE id = ?
-  `).run(status, id);
-
-  if (resultado.changes === 0) {
-    return res.status(404).json({
-      mensagem: 'Pedido não encontrado.'
-    });
-  }
-
-  res.json({
-    mensagem: 'Status do pedido atualizado com sucesso!'
-  });
 });
 
 export default router;
