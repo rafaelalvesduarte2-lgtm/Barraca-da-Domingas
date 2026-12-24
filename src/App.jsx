@@ -1,5 +1,7 @@
 
 import { useEffect, useState } from "react"
+import './App.css';
+const API_URL = import.meta.env.VITE_API_URL || "https://barraca-da-domingas-api.onrender.com"
 
 function App() {
   const [tela, setTela] = useState("login")
@@ -24,7 +26,7 @@ function App() {
         setCarregandoProdutos(true)
         setErroProdutos("")
 
-        const resposta = await fetch("http://localhost:3000/produtos")
+        const resposta = await fetch(`${API_URL}/produtos`)
 
         if (!resposta.ok) {
           throw new Error("Não foi possível carregar os produtos.")
@@ -234,7 +236,7 @@ function App() {
         total: calcularTotal()
       }
 
-      const resposta = await fetch("http://localhost:3000/pedidos", {
+      const resposta = await fetch(`${API_URL}/pedidos`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
