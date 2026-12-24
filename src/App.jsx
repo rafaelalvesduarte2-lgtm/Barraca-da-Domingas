@@ -16,6 +16,9 @@ function App() {
   const [erroPedido, setErroPedido] = useState("")
 
   const [produtos, setProdutos] = useState([])
+  const [pedidos, setPedidos] = useState([])
+const [carregandoPedidos, setCarregandoPedidos] = useState(false)
+const [erroPedidos, setErroPedidos] = useState("")
   const [carregandoProdutos, setCarregandoProdutos] = useState(true)
   const [erroProdutos, setErroProdutos] = useState("")
 
@@ -182,6 +185,30 @@ function App() {
     }
 
     setTela("carrinho")
+  }
+    async function abrirMeusPedidos(event) {
+    if (event) {
+      event.preventDefault()
+    }
+
+    try {
+      setCarregandoPedidos(true)
+      setErroPedidos("")
+
+      const resposta = await fetch(`${API_URL}/pedidos`)
+
+      if (!resposta.ok) {
+        throw new Error("Não foi possível carregar os pedidos.")
+      }
+
+      const dados = await resposta.json()
+      setPedidos(dados)
+      setTela("pedidos")
+    } catch (erro) {
+      setErroPedidos(erro.message)
+    } finally {
+      setCarregandoPedidos(false)
+    }
   }
 
   function finalizarPedido() {
@@ -383,9 +410,9 @@ function App() {
               Cardápio
             </a>
 
-            <a href="#">
-              Meus pedidos
-            </a>
+           <a href="#" onClick={abrirMeusPedidos}>
+  Meus pedidos
+</a>
 
             <a href="#" onClick={abrirCarrinho}>
               🛒 Carrinho ({quantidadeTotal()})
@@ -592,7 +619,61 @@ function App() {
 
         </main>
       )}
+      {tela === "pedidos" && (
+        <main className="menu-content">
 
+          <button onClick={voltarCardapio}>
+            ← Voltar ao cardápio
+          </button>
+
+          <h2>Meus pedidos</h2>
+
+          {carregandoPedidos && (
+            <p>Carregando pedidos...</p>
+          )}
+
+          {erroPedidos && (
+            <p style={{ color: "red" }}>{erroPedidos}</p>
+          )}
+
+          {!carregandoPedidos && !erroPedidos && (
+            <>
+              {pedidos.filter(
+                (pedido) =>
+                  pedido.cliente_nome?.toLowerCase() === nomeCliente.toLowerCase()
+              ).length === 0 ? (
+
+                <p>Você ainda não possui pedidos.</p>
+
+              ) : (
+
+                pedidos
+                  .filter(
+                    (pedido) =>
+                      pedido.cliente_nome?.toLowerCase() === nomeCliente.toLowerCase()
+                  )
+                  .map((pedido) => (
+                    <div
+                      key={pedido.id}
+                      className="product-card"
+                      style={{ marginBottom: "20px" }}
+                    >
+                      <h3>Pedido nº {pedido.id}</h3>
+                      <p>Endereço: {pedido.endereco}</p>
+                      <p>Pagamento: {pedido.forma_pagamento}</p>
+                      <p>Status: <strong>{pedido.status}</strong></p>
+                      <p>
+                        Total: R$ {Number(pedido.total).toFixed(2).replace(".", ",")}
+                      </p>
+                    </div>
+                  ))
+
+              )}
+            </>
+          )}
+
+        </main>
+      )}
       {tela === "finalizacao" && (
         <main className="menu-content">
 
