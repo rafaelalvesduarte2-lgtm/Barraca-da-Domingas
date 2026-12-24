@@ -7,7 +7,10 @@ import { inicializarBanco } from './database/init';
 const app = express();
 
 // Endereços autorizados a acessar a API
-const origensPermitidas: string[] = ['http://localhost:5173'];
+const origensPermitidas: string[] = [
+  'http://localhost:5173',
+  'http://localhost:5174'
+];
 
 if (process.env.FRONTEND_URL) {
   origensPermitidas.push(
